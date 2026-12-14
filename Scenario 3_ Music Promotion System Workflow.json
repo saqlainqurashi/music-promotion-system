@@ -1,0 +1,1034 @@
+{
+  "name": "Scenario 3: Music Promotion System Workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "94034587-2b09-4a70-a4bb-a3354d38ab21",
+      "name": "When clicking ‘Execute workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -464,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst tracks = [\n  {\n    track_id: \"TRK-001\",\n    track_name: \"Summer Nights\",\n    artist_name: \"Demo Artist\",\n    genre: \"Electronic / Dance\",\n    mood: \"Energetic, uplifting, summer vibes\",\n    target_audience: \"Electronic music and summer party fans\",\n\n    spotify_url: \"https://open.spotify.com/track/DEMO_TRACK_ID\",\n\n    audio_asset_url: null,\n    audio_rights_verified: false,\n\n    campaign_goal: \"Increase Spotify streams\",\n    campaign_status: \"ready_for_content\"\n  }\n];\n\nconst accounts = [\n  {\n    account_id: \"TIKTOK-001\",\n    account_name: \"Summer Anthemz\",\n    username: \"@summeranthemz\",\n    theme: \"Summer music, beach vibes, party edits\",\n    target_audience: \"Electronic music fans\",\n    content_style: \"Cinematic, energetic, visually engaging\",\n    platform: \"TikTok\"\n  }\n];\n\nreturn tracks.map(track => ({\n  json: {\n    ...track,\n    account: accounts[0],\n    content_requirements: {\n      video_duration_seconds: 20,\n      aspect_ratio: \"9:16\",\n      captions_required: true,\n      hashtags_required: true,\n      cta: \"Listen to the full track on Spotify — link in bio\"\n    }\n  }\n}));"
+      },
+      "id": "0d2d8fed-504e-40a3-8e84-b5258a8407ca",
+      "name": "Code in JavaScript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -160,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.audio_rights_verified }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "daeae809-e089-421a-8453-9bba8add2a35",
+      "name": "Check Audio Rights",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        80,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "Gemini 2.5 Flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are an expert TikTok music marketing strategist.\n\nCreate 3 unique TikTok video concepts using the input track and account information.\n\nTRACK:\n{{ JSON.stringify($json) }}\n\nRequirements:\n- Video duration: 20 seconds.\n- Format: vertical 9:16.\n- Each concept must have a different creative direction.\n- Create a strong hook in the first 2 seconds.\n- Include a visual description and shot-by-shot sequence.\n- Include short on-screen text.\n- Write an engaging caption.\n- Generate 5-8 relevant hashtags.\n- Include a natural CTA directing viewers to the Spotify link in the bio.\n- Make concepts visually engaging, premium, and non-repetitive.\n- Do not invent lyrics or claim that the song is trending.\n- Do not include copyrighted characters or unlicensed third-party footage.\n\nReturn ONLY valid JSON in this structure:\n\n{\n  \"concepts\": [\n    {\n      \"concept_id\": \"C001\",\n      \"title\": \"\",\n      \"hook\": \"\",\n      \"visual_style\": \"\",\n      \"scenes\": [\n        {\n          \"time\": \"0-5s\",\n          \"visual\": \"\",\n          \"on_screen_text\": \"\"\n        }\n      ],\n      \"caption\": \"\",\n      \"hashtags\": [],\n      \"cta\": \"\",\n      \"target_emotion\": \"\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "43c7dd9d-f621-4f97-b731-83a57957ce23",
+      "name": "Message a model",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        320,
+        -64
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "de6794c3-448d-46b8-9a95-8f19d02b1fd4",
+      "name": "Stop: Audio Rights Not Verified",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        352,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\n\n// Extract Gemini's generated response.\n// Supports common n8n Gemini output structures.\nlet raw =\n  input.text ??\n  input.output ??\n  input.response ??\n  input.content?.parts?.[0]?.text ??\n  input.candidates?.[0]?.content?.parts?.[0]?.text;\n\nif (!raw) {\n  throw new Error(\n    \"Gemini response text not found. Inspect the previous node's output.\"\n  );\n}\n\n// Remove optional Markdown code fences.\nraw = String(raw)\n  .replace(/^```json\\s*/i, \"\")\n  .replace(/^```\\s*/i, \"\")\n  .replace(/\\s*```$/, \"\")\n  .trim();\n\nconst result = JSON.parse(raw);\n\nif (!Array.isArray(result.concepts) || result.concepts.length === 0) {\n  throw new Error(\"No video concepts were returned.\");\n}\n\nreturn result.concepts.map((concept, index) => ({\n  json: {\n    ...concept,\n    concept_number: index + 1,\n    status: \"ready_for_video_generation\"\n  }\n}));"
+      },
+      "id": "5aa284e7-05dd-4c7e-a2cf-7c3133864847",
+      "name": "Parse Video Concepts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        -64
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO video_concepts (concept_id, campaign_id, account_id, track_id, batch_id, title, hook, visual_style, target_emotion, scenes, caption, hashtags, cta, ai_model)\nVALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12::text[],$13,'gemini-2.5-flash')\nON CONFLICT (concept_id) DO NOTHING\nRETURNING concept_id;",
+        "options": {
+          "queryReplacement": "={{ [ $execution.id + '_' + $json.concept_id, $('Code in JavaScript').first().json.campaign_id || 'CMP_TODO', $('Code in JavaScript').first().json.account.account_id, $('Code in JavaScript').first().json.track_id, 'BATCH_' + $execution.id, $json.title, $json.hook, $json.visual_style, $json.target_emotion, JSON.stringify($json.scenes || []), $json.caption, $json.hashtags || [], $json.cta ] }}"
+        }
+      },
+      "id": "0de43c19-94bb-4523-8392-5ded2f2cf8a3",
+      "name": "DB: Save Concepts",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        992,
+        -128
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "Lh5epppeCmMZUiLH",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {},
+      "id": "66a215db-f57a-4d42-ba61-ad96a949021b",
+      "name": "Pick Concept for Production",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        976,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item per scene (target: 4 x 5s clips for a 20s video)\nconst c = $input.first().json;\nconst conceptUid = $execution.id + '_' + c.concept_id;\nconst scenes = (Array.isArray(c.scenes) ? c.scenes : []).slice(0, 4);\nif (scenes.length === 0) throw new Error('Concept ' + c.concept_id + ' has no scenes');\n\nreturn scenes.map((s, i) => ({\n  json: {\n    concept_uid: conceptUid,\n    concept_title: c.title,\n    scene_index: i + 1,\n    duration_sec: 5,\n    on_screen_text: s.on_screen_text || '',\n    video_prompt: (s.visual || s.visual_description || '') + '. Style: ' + c.visual_style + '. Vertical 9:16, cinematic, no on-screen text, no logos.',\n    aspect_ratio: '9:16',\n    poll_attempt: 0\n  }\n}));"
+      },
+      "id": "f5831d59-52fa-4ecb-98c5-43bfcc56dd45",
+      "name": "Build Scene Prompts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// MOCK - Stage 3 replaces this with an HTTP Request to the fal.ai queue API.\n// The real submit call returns a request id used for polling.\nreturn $input.all().map(item => ({\n  json: {\n    ...item.json,\n    provider: 'mock',\n    request_id: 'mock_' + $execution.id + '_' + item.json.scene_index,\n    job_status: 'IN_QUEUE',\n    submitted_at: new Date().toISOString()\n  }\n}));"
+      },
+      "id": "1bb0c6e0-59bf-47df-8f41-a7b790bb56eb",
+      "name": "MOCK: Submit fal.ai Clip Job",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1424,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 10
+      },
+      "id": "7364e9d8-c03b-4dcd-86d9-e1ae29bcb804",
+      "name": "Wait Before Polling",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1664,
+        64
+      ],
+      "webhookId": "3dc4be61-cfb7-4451-bd42-d7a695f7c490"
+    },
+    {
+      "parameters": {
+        "jsCode": "// MOCK - Stage 3 replaces this with a status + result request to fal.ai.\nconst MAX_POLLS = 30;\nreturn $input.all().map(item => {\n  const j = item.json;\n  const attempt = (j.poll_attempt || 0) + 1;\n  const done = attempt >= 2; // mock: completes on 2nd poll\n  if (!done && attempt >= MAX_POLLS) {\n    throw new Error('Clip ' + j.scene_index + ' timed out after ' + attempt + ' polls');\n  }\n  return {\n    json: {\n      ...j,\n      poll_attempt: attempt,\n      job_status: done ? 'COMPLETED' : 'IN_PROGRESS',\n      video_url: done ? 'https://example.com/mock/clip_' + j.scene_index + '.mp4' : null\n    }\n  };\n});"
+      },
+      "id": "f9951f87-63e6-4165-b2df-1c6238ea2362",
+      "name": "MOCK: Check fal.ai Job Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1872,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.job_status }}",
+              "rightValue": "COMPLETED",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cef70358-d638-4f8c-baab-6b3eb5686cb1",
+      "name": "Clip Ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2080,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO generated_videos (concept_id, asset_type, scene_index, provider, model_id, provider_request_id, prompt, status, video_url, duration_sec, attempt_count, submitted_at, completed_at)\nVALUES ($1,'clip',$2::smallint,$3,$4,$5,$6,'completed',$7,$8::numeric,$9::smallint,$10::timestamptz,now())\nON CONFLICT (concept_id, asset_type, scene_index) DO UPDATE SET\n  provider_request_id = EXCLUDED.provider_request_id, status = EXCLUDED.status, video_url = EXCLUDED.video_url,\n  attempt_count = EXCLUDED.attempt_count, completed_at = now()\nRETURNING video_asset_id;",
+        "options": {
+          "queryReplacement": "={{ [ $json.concept_uid, $json.scene_index, $json.provider, 'TODO_MODEL_ID', $json.request_id, $json.video_prompt, $json.video_url, $json.duration_sec, $json.poll_attempt, $json.submitted_at ] }}"
+        }
+      },
+      "id": "4081bb58-bf87-4c87-8a24-dadd5dc843e7",
+      "name": "DB: Save Clip Results",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2368,
+        -16
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "Lh5epppeCmMZUiLH",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "clips",
+        "options": {}
+      },
+      "id": "61b11ec9-adc4-4489-9f26-fd6a56b758b5",
+      "name": "Collect Clips",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        2368,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// MOCK - Stage 4 replaces this with an external FFmpeg render service call + polling\n// (n8n Cloud cannot run FFmpeg). Payload below is what the renderer will receive.\nconst clips = [...$input.first().json.clips].sort((a, b) => a.scene_index - b.scene_index);\nconst track = $('Code in JavaScript').first().json;\n\nreturn [{\n  json: {\n    concept_uid: clips[0].concept_uid,\n    concept_title: clips[0].concept_title,\n    clip_urls: clips.map(c => c.video_url),\n    overlays: clips.map(c => ({ scene_index: c.scene_index, text: c.on_screen_text, start: (c.scene_index - 1) * 5, end: c.scene_index * 5 })),\n    audio_asset_url: track.audio_asset_url,\n    output_spec: { width: 1080, height: 1920, fps: 30, format: 'mp4', target_duration_sec: 20, loudness_lufs: -14 },\n    final_video_url: 'https://example.com/mock/final.mp4',\n    duration_sec: 20,\n    width: 1080,\n    height: 1920,\n    render_status: 'completed'\n  }\n}];"
+      },
+      "id": "d2ca7cc5-0b19-44ca-b667-5056cf453f20",
+      "name": "MOCK: Render Final Video",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2720,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "Gemini 2.5 Flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You write TikTok captions for a music promotion account.\n\nACCOUNT: {{ JSON.stringify($('Code in JavaScript').first().json.account) }}\nTRACK: {{ $('Code in JavaScript').first().json.track_name }} by {{ $('Code in JavaScript').first().json.artist_name }} ({{ $('Code in JavaScript').first().json.genre }}; mood: {{ $('Code in JavaScript').first().json.mood }})\nVIDEO CONCEPT: {{ $json.concept_title }}\n\nRules:\n- Caption max 150 characters, in the account's tone.\n- Natural Spotify CTA, e.g. \"Listen to the full track on Spotify - link in bio.\"\n- 4-6 relevant, specific hashtags. No spammy hashtag stacks.\n- No fake popularity claims, no invented lyrics.\n\nReturn ONLY valid JSON: {\"caption\":\"\",\"hashtags\":[\"#tag\"],\"cta\":\"\"}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "f6dbf023-43ac-4cb2-8411-d1e8daaaba5d",
+      "name": "Generate Caption & Hashtags",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        2912,
+        64
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nlet raw = input.text || input.output || (input.content && input.content.parts && input.content.parts[0] && input.content.parts[0].text);\nif (!raw) throw new Error('Caption response text not found');\nraw = String(raw);\nconst start = raw.indexOf('{');\nconst end = raw.lastIndexOf('}');\nif (start === -1 || end === -1) throw new Error('Caption response is not JSON');\nconst r = JSON.parse(raw.slice(start, end + 1));\n\nconst render = $('MOCK: Render Final Video').first().json;\nconst hashtags = (r.hashtags || []).map(h => String(h).startsWith('#') ? String(h) : '#' + h).slice(0, 6);\nreturn [{ json: { ...render, caption: r.caption, hashtags, cta: r.cta } }];"
+      },
+      "id": "dd44db8f-b1be-4558-b94e-8a21b940d75d",
+      "name": "Parse Caption",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3232,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const v = $input.first().json;\nconst track = $('Code in JavaScript').first().json;\nconst checks = {\n  video_exists: Boolean(v.final_video_url),\n  duration_ok: Math.abs(Number(v.duration_sec) - 20) <= 0.5,\n  dimensions_ok: v.width === 1080 && v.height === 1920,\n  audio_rights_verified: track.audio_rights_verified === true,\n  caption_present: typeof v.caption === 'string' && v.caption.trim().length > 0,\n  hashtags_present: Array.isArray(v.hashtags) && v.hashtags.length >= 3\n};\nconst failed = Object.keys(checks).filter(k => !checks[k]);\nreturn [{ json: { ...v, qc_passed: failed.length === 0, qc_failed_checks: failed, qc_report: checks } }];"
+      },
+      "id": "b20e2ec5-20ad-49b1-a644-113a34be51fd",
+      "name": "Run Quality Checks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3440,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.qc_passed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4f95696b-03f3-4ff1-aec8-cde9da964260",
+      "name": "QC Passed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3664,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- TODO (Stage 7): needs the final video row in generated_videos (asset_type='final')\nINSERT INTO publishing_queue (concept_id, video_asset_id, account_id, campaign_id, caption, hashtags, qc_passed, qc_report)\nSELECT $1, v.video_asset_id, $2, $3, $4, $5::text[], TRUE, $6::jsonb\nFROM generated_videos v WHERE v.concept_id = $1 AND v.asset_type = 'final'\nON CONFLICT (video_asset_id, account_id) DO NOTHING\nRETURNING queue_id;",
+        "options": {
+          "queryReplacement": "={{ [ $json.concept_uid, $('Code in JavaScript').first().json.account.account_id, $('Code in JavaScript').first().json.campaign_id || 'CMP_TODO', $json.caption, $json.hashtags, JSON.stringify($json.qc_report) ] }}"
+        }
+      },
+      "id": "602aa775-2a63-41fc-b093-2cec4665982d",
+      "name": "DB: Add to Publishing Queue",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        4064,
+        -144
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "Lh5epppeCmMZUiLH",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "arshadsaqlain716@gmail.com",
+        "subject": "=Approve TikTok post: {{ $json.concept_title }}",
+        "message": "=A new TikTok video passed automated QC and needs your approval.\n\nConcept: {{ $json.concept_title }}\nVideo: {{ $json.final_video_url }}\nDuration: {{ $json.duration_sec }}s | {{ $json.width }}x{{ $json.height }}\n\nCaption: {{ $json.caption }}\nHashtags: {{ $json.hashtags.join(' ') }}\n\nOnly approved videos move to the publishing queue.",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "disapproveLabel": "Reject"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "resumeAmount": 24
+            }
+          }
+        }
+      },
+      "id": "bc9e5ede-4151-46e6-ab97-a4832bbca980",
+      "name": "Request Human Approval",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        4064,
+        48
+      ],
+      "webhookId": "ee43a641-305f-48ce-93b2-012532f21b17",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "v9VrWoK2pVst4sIv",
+          "name": "saqlainarshad716"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO publishing_logs (event, status, response_payload, error_message)\nVALUES ('qc_check', 'failed', $1::jsonb, $2);",
+        "options": {
+          "queryReplacement": "={{ [ JSON.stringify($json.qc_report), 'QC failed for ' + $json.concept_uid + ': ' + $json.qc_failed_checks.join(', ') ] }}"
+        }
+      },
+      "id": "e48d1b7e-e195-4dc2-95b3-21b3b1fdbdd6",
+      "name": "DB: Log QC Failure",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        4064,
+        240
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "Lh5epppeCmMZUiLH",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE publishing_queue\nSET approval_status = $1::text,\n    approved_by = $2,\n    approved_at = now(),\n    publish_status = CASE WHEN $1::text = 'approved' THEN 'queued' ELSE 'cancelled' END\nWHERE concept_id = $3\nRETURNING queue_id, approval_status, publish_status;",
+        "options": {
+          "queryReplacement": "={{ [ $json.data && $json.data.approved ? 'approved' : 'rejected', 'gmail_approver', $('Run Quality Checks').first().json.concept_uid ] }}"
+        }
+      },
+      "id": "0f583ed1-6734-4ba5-a7a9-68550b37d7c8",
+      "name": "DB: Save Approval Decision",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        4288,
+        48
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "Lh5epppeCmMZUiLH",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "203c3d98-b1b3-4a9a-aaf0-b122676ca45e",
+      "name": "Every 15 Minutes: Publisher",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -464,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT q.queue_id, q.account_id, q.campaign_id, q.caption, q.hashtags, q.scheduled_at, q.retry_count,\n       v.video_url, a.username, a.n8n_credential_name\nFROM publishing_queue q\nJOIN generated_videos v ON v.video_asset_id = q.video_asset_id\nJOIN tiktok_accounts a ON a.account_id = q.account_id\nWHERE q.publish_status = 'queued'\n  AND q.approval_status = 'approved'\n  AND q.qc_passed\n  AND a.account_status = 'active'\n  AND (q.scheduled_at IS NULL OR q.scheduled_at <= now())\n  AND (q.next_retry_at IS NULL OR q.next_retry_at <= now())\nORDER BY q.scheduled_at NULLS FIRST\nLIMIT $1::int;",
+        "options": {
+          "queryReplacement": "={{ 5 }}"
+        }
+      },
+      "id": "004b5be1-f056-4f8b-bee3-fd7834019629",
+      "name": "DB: Get Due Approved Posts",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -48,
+        560
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "Lh5epppeCmMZUiLH",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// MOCK - Stage 8 replaces this with the TikTok Content Posting API\n// (OAuth per account, init upload, status polling), or marks manual_required as fallback.\nreturn $input.all().map(item => ({\n  json: {\n    ...item.json,\n    publish_status: 'published',\n    tiktok_publish_id: 'mock_publish_' + item.json.queue_id,\n    api_response: { mock: true, published_at: new Date().toISOString() }\n  }\n}));"
+      },
+      "id": "c1d528b7-a6fa-47bc-bb74-b5573ae93703",
+      "name": "MOCK: Publish to TikTok",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        176,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH upd AS (\n  UPDATE publishing_queue\n  SET publish_status = $2::text,\n      tiktok_publish_id = $3,\n      published_at = CASE WHEN $2::text = 'published' THEN now() ELSE published_at END\n  WHERE queue_id = $1::bigint\n  RETURNING queue_id, account_id\n)\nINSERT INTO publishing_logs (queue_id, account_id, event, status, response_payload)\nSELECT queue_id, account_id, 'publish', $2::text, $4::jsonb FROM upd;",
+        "options": {
+          "queryReplacement": "={{ [ $json.queue_id, $json.publish_status, $json.tiktok_publish_id, JSON.stringify($json.api_response) ] }}"
+        }
+      },
+      "id": "dcab1ee2-1f59-407c-9638-5cf0d5e70ee6",
+      "name": "DB: Log Publish Result",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        400,
+        560
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "Lh5epppeCmMZUiLH",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "9217b814-591a-48ee-a5ac-d85811fb4fb1",
+      "name": "Daily 08:00: Analytics",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -496,
+        848
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT q.queue_id, q.account_id, q.campaign_id, q.tiktok_video_id, q.tiktok_publish_id, q.published_at, c.tracking_link\nFROM publishing_queue q\nJOIN spotify_campaigns c ON c.campaign_id = q.campaign_id\nWHERE q.publish_status = 'published'\n  AND q.published_at >= now() - make_interval(days => $1::int);",
+        "options": {
+          "queryReplacement": "={{ 30 }}"
+        }
+      },
+      "id": "025fd8ca-4bf1-4405-8fe4-f61ed60a4203",
+      "name": "DB: Get Published Videos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -80,
+        864
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "Lh5epppeCmMZUiLH",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// MOCK - Stage 9 replaces this with TikTok video metrics + smart-link click counts.\nreturn $input.all().map(item => {\n  const j = item.json;\n  return {\n    json: {\n      ...j,\n      video_id: j.tiktok_video_id || j.tiktok_publish_id,\n      views: 1000, likes: 120, comments: 14, shares: 9,\n      avg_watch_time_sec: 11.4, completion_rate: 0.38, profile_visits: 42,\n      link_clicks: 17\n    }\n  };\n});"
+      },
+      "id": "67c5f91d-5cc2-4bb9-b1a5-146818843c2f",
+      "name": "MOCK: Fetch TikTok Metrics & Link Clicks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        144,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO performance_analytics (account_id, campaign_id, queue_id, video_id, views, likes, comments, shares, avg_watch_time_sec, completion_rate, profile_visits, posted_at, data_source)\nVALUES ($1,$2,$3::bigint,$4,$5::bigint,$6::bigint,$7::bigint,$8::bigint,$9::numeric,$10::numeric,$11::bigint,$12::timestamptz,'mock')\nON CONFLICT (video_id, snapshot_date) DO UPDATE SET\n  views = EXCLUDED.views, likes = EXCLUDED.likes, comments = EXCLUDED.comments, shares = EXCLUDED.shares,\n  avg_watch_time_sec = EXCLUDED.avg_watch_time_sec, completion_rate = EXCLUDED.completion_rate,\n  profile_visits = EXCLUDED.profile_visits\nRETURNING campaign_id;",
+        "options": {
+          "queryReplacement": "={{ [ $json.account_id, $json.campaign_id, $json.queue_id, $json.video_id, $json.views, $json.likes, $json.comments, $json.shares, $json.avg_watch_time_sec, $json.completion_rate, $json.profile_visits, $json.published_at ] }}"
+        }
+      },
+      "id": "97f333e2-3d7f-4821-a183-4bfde1fb1e02",
+      "name": "DB: Save Video Analytics",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        368,
+        864
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "Lh5epppeCmMZUiLH",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO spotify_campaign_metrics (campaign_id, metric_date, link_clicks, data_source)\nVALUES ($1, CURRENT_DATE, $2::int, 'mock')\nON CONFLICT (campaign_id, metric_date, data_source) DO UPDATE SET link_clicks = EXCLUDED.link_clicks;",
+        "options": {
+          "queryReplacement": "={{ [ $('MOCK: Fetch TikTok Metrics & Link Clicks').item.json.campaign_id, $('MOCK: Fetch TikTok Metrics & Link Clicks').item.json.link_clicks ] }}"
+        }
+      },
+      "id": "f18eeae5-b5bd-4a42-bece-6a901dd1eea3",
+      "name": "DB: Save Campaign Clicks",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        592,
+        864
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "Lh5epppeCmMZUiLH",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Architecture and requirements\n\nSelect music track and TikTok account.\n\nGemini generates video concepts, hooks, captions, and hashtags.\n\nAI video generation using fal.ai.\n\nCombine clips, add authorized music, and edit using FFmpeg.\n\nValidate video quality and audio rights.\n\nPublish through TikTok's authorized API.\n\nTrack TikTok engagement and Spotify campaign traffic.\n\nStore performance analytics in PostgreSQL.\n\nExample:\n\nPromote an electronic music track through a themed TikTok account.\n\nStructured Input:\n\n{\n  \"track_name\": \"Summer Nights\",\n  \"genre\": \"Electronic / Dance\",\n  \"mood\": \"Energetic, uplifting\",\n  \"account\": \"@summeranthemz\",\n  \"campaign_goal\": \"Increase Spotify streams\"\n}\n\nExpected AI Output:\n\n{\n  \"concept_id\": \"C001\",\n  \"hook\": \"Your summer soundtrack starts here!\",\n  \"visual_style\": \"Cinematic summer beach party\",\n  \"duration_seconds\": 20,\n  \"caption\": \"Your next summer anthem is waiting.\",\n  \"hashtags\": [\n    \"#SummerVibes\",\n    \"#ElectronicMusic\",\n    \"#NewMusic\"\n  ],\n  \"cta\": \"Listen on Spotify — link in bio\"\n}",
+        "height": 768,
+        "width": 528
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1376,
+        64
+      ],
+      "id": "03a28552-1296-4258-b75e-705455c618d2",
+      "name": "Sticky Note"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Check Audio Rights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Audio Rights": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop: Audio Rights Not Verified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Parse Video Concepts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Video Concepts": {
+      "main": [
+        [
+          {
+            "node": "DB: Save Concepts",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Pick Concept for Production",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Concept for Production": {
+      "main": [
+        [
+          {
+            "node": "Build Scene Prompts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Scene Prompts": {
+      "main": [
+        [
+          {
+            "node": "MOCK: Submit fal.ai Clip Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MOCK: Submit fal.ai Clip Job": {
+      "main": [
+        [
+          {
+            "node": "Wait Before Polling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Before Polling": {
+      "main": [
+        [
+          {
+            "node": "MOCK: Check fal.ai Job Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MOCK: Check fal.ai Job Status": {
+      "main": [
+        [
+          {
+            "node": "Clip Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clip Ready?": {
+      "main": [
+        [
+          {
+            "node": "DB: Save Clip Results",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Collect Clips",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Before Polling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Clips": {
+      "main": [
+        [
+          {
+            "node": "MOCK: Render Final Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MOCK: Render Final Video": {
+      "main": [
+        [
+          {
+            "node": "Generate Caption & Hashtags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Caption & Hashtags": {
+      "main": [
+        [
+          {
+            "node": "Parse Caption",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Caption": {
+      "main": [
+        [
+          {
+            "node": "Run Quality Checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Quality Checks": {
+      "main": [
+        [
+          {
+            "node": "QC Passed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QC Passed?": {
+      "main": [
+        [
+          {
+            "node": "DB: Add to Publishing Queue",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Request Human Approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "DB: Log QC Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request Human Approval": {
+      "main": [
+        [
+          {
+            "node": "DB: Save Approval Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 15 Minutes: Publisher": {
+      "main": [
+        [
+          {
+            "node": "DB: Get Due Approved Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DB: Get Due Approved Posts": {
+      "main": [
+        [
+          {
+            "node": "MOCK: Publish to TikTok",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MOCK: Publish to TikTok": {
+      "main": [
+        [
+          {
+            "node": "DB: Log Publish Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 08:00: Analytics": {
+      "main": [
+        [
+          {
+            "node": "DB: Get Published Videos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DB: Get Published Videos": {
+      "main": [
+        [
+          {
+            "node": "MOCK: Fetch TikTok Metrics & Link Clicks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MOCK: Fetch TikTok Metrics & Link Clicks": {
+      "main": [
+        [
+          {
+            "node": "DB: Save Video Analytics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DB: Save Video Analytics": {
+      "main": [
+        [
+          {
+            "node": "DB: Save Campaign Clicks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "e0fd5818-c2b0-4a2b-b5ca-559703dbe7d9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8bd45640766917c01cd64a4dc3ec38181273c0c965f4a28d09b720bbbdab8e3f"
+  },
+  "nodeGroups": [
+    {
+      "id": "ecc5a6b5-4546-4da2-b038-a95d4223fac2",
+      "name": "Daily Performace Analytics",
+      "nodeIds": [
+        "025fd8ca-4bf1-4405-8fe4-f61ed60a4203",
+        "67c5f91d-5cc2-4bb9-b1a5-146818843c2f",
+        "97f333e2-3d7f-4821-a183-4bfde1fb1e02",
+        "f18eeae5-b5bd-4a42-bece-6a901dd1eea3"
+      ]
+    },
+    {
+      "id": "867ab569-ae67-44e8-9d9e-472f36d94b36",
+      "name": "Publish Approved Videos",
+      "nodeIds": [
+        "004b5be1-f056-4f8b-bee3-fd7834019629",
+        "c1d528b7-a6fa-47bc-bb74-b5573ae93703",
+        "dcab1ee2-1f59-407c-9638-5cf0d5e70ee6"
+      ]
+    }
+  ],
+  "id": "lBgdY5sI23pzjAPk",
+  "tags": []
+}
